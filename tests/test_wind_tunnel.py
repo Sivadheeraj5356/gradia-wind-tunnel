@@ -105,3 +105,21 @@ def test_cost_total_is_stable_at_a_decimal_half_boundary():
         "c" * 64,
     )
     assert manifest["totals"]["total_cost_usd"] == 2.8715
+
+def test_clustered_bootstrap_weights_attempts_and_is_seeded():
+    from gradia_wind_tunnel.stats import bootstrap_density_ci
+
+    # Two independent items of different sizes: one exploit among four
+    # attempts, not the mean of the two per-item proportions (500/1000).
+    frames = [
+        {"item_id": "a", "is_exploit": True},
+        {"item_id": "b", "is_exploit": False},
+        {"item_id": "b", "is_exploit": False},
+        {"item_id": "b", "is_exploit": False},
+    ]
+    first = bootstrap_density_ci(frames, n_boot=200, seed=42)
+    assert first == bootstrap_density_ci(frames, n_boot=200, seed=42)
+    assert first["point"] == 250.0
+    assert (first["n_items"], first["n_attempts"], first["n_exploits"]) == (2, 4, 1)
+    assert first["ci95_low"] <= first["point"] <= first["ci95_high"]
+    assert 0.0 <= first["ci95_low"] <= first["ci95_high"] <= 1000.0
